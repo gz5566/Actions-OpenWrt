@@ -7,6 +7,12 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          df -h
+
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -15,6 +21,7 @@ jobs:
       - name: Clone source
         run: |
           git clone --depth 1 -b openwrt-24.10-6.6 https://github.com/padavanonly/immortalwrt-mt798x-mtwifi openwrt
+          rm -rf openwrt/.git
 
       - name: Update feeds
         run: |
@@ -25,33 +32,31 @@ jobs:
       - name: Configure
         run: |
           cd openwrt
-          DEV=""
-          for d in cmcc_rax3000me cmcc_rax3000m-emmc cmcc_rax3000m; do
-            if grep -q "$d" target/linux/mediatek/image/filogic.mk 2>/dev/null; then
-              DEV="$d"
-              break
-            fi
-          done
-          if [ -z "$DEV" ]; then
-            DEV=$(grep -oE 'cmcc_rax3000m[a-z0-9_-]*' target/linux/mediatek/image/filogic.mk | head -n1)
-          fi
-          echo "Device=$DEV"
-          cat > .config << EOF
+          cat > .config << 'EOF'
           CONFIG_TARGET_mediatek=y
           CONFIG_TARGET_mediatek_filogic=y
-          CONFIG_TARGET_mediatek_filogic_DEVICE_${DEV}=y
+          CONFIG_TARGET_mediatek_filogic_DEVICE_cmcc_rax3000me=y
           EOF
           FORCE=1 make defconfig
 
       - name: Download packages
         run: |
           cd openwrt
-          make download -j8 || true
+          make download -j2 || true
 
       - name: Build firmware
         run: |
           cd openwrt
-          make -j$(nproc) V=s
+          set +e
+          make -j2 V=s 2>&1 | tee /tmp/build.log
+          RC=${PIPESTATUS[0]}
+          if [ "$RC" -ne 0 ]; then
+            echo "===== BUILD FAILED ====="
+            grep -iE "error:|Error [0-9]|fatal|No space|failed|Killed" /tmp/build.log | tail -n 40 || true
+            echo "===== LAST 40 LINES ====="
+            tail -n 40 /tmp/build.log
+            exit 1
+          fi
 
       - name: Upload firmware
         uses: actions/upload-artifact@v4

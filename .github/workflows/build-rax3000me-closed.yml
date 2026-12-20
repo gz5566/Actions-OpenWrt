@@ -13,6 +13,14 @@ jobs:
           sudo apt-get clean
           df -h
 
+      - name: Setup swap 6G
+        run: |
+          sudo fallocate -l 6G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=6144
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -36,25 +44,31 @@ jobs:
           CONFIG_TARGET_mediatek=y
           CONFIG_TARGET_mediatek_filogic=y
           CONFIG_TARGET_mediatek_filogic_DEVICE_cmcc_rax3000me=y
+          CONFIG_DEBUG_INFO=n
+          CONFIG_DEBUG_KERNEL=n
           EOF
           FORCE=1 make defconfig
 
       - name: Download packages
         run: |
           cd openwrt
-          make download -j2 || true
+          make download -j1 || true
 
       - name: Build firmware
         run: |
           cd openwrt
           set +e
-          make -j2 V=s 2>&1 | tee /tmp/build.log
+          make -j1 V=s 2>&1 | tee /tmp/build.log
           RC=${PIPESTATUS[0]}
           if [ "$RC" -ne 0 ]; then
-            echo "===== BUILD FAILED ====="
-            grep -iE "error:|Error [0-9]|fatal|No space|failed|Killed" /tmp/build.log | tail -n 40 || true
-            echo "===== LAST 40 LINES ====="
-            tail -n 40 /tmp/build.log
+            {
+              echo "## BUILD FAILED"
+              echo '```text'
+              grep -iE "error:|Error [0-9]|fatal|No space|failed|Killed|out of memory" /tmp/build.log | tail -n 60 || true
+              echo "===== LAST 40 LINES ====="
+              tail -n 40 /tmp/build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 

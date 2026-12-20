@@ -16,16 +16,10 @@ jobs:
         run: |
           git clone --depth 1 -b openwrt-24.10-6.6 https://github.com/padavanonly/immortalwrt-mt798x-mtwifi openwrt
 
-      - name: Apply AN8855 patch
+      - name: Show device targets
         run: |
           cd openwrt
-          wget -O /tmp/an8855.patch https://github.com/openwrt/openwrt/pull/21171.patch
-          git apply /tmp/an8855.patch || patch -p1 < /tmp/an8855.patch
-
-      - name: Show rax3000me targets
-        run: |
-          cd openwrt
-          grep -rn "rax3000me" target/linux/ | head -n 30
+          grep -rn -iE "rax3000m|3000me" target/linux/mediatek/ | head -n 50
 
       - name: Update feeds
         run: |
@@ -38,6 +32,7 @@ jobs:
           cd openwrt
           printf "CONFIG_TARGET_mediatek=y\nCONFIG_TARGET_mediatek_filogic=y\nCONFIG_TARGET_mediatek_filogic_DEVICE_cmcc_rax3000me=y\n" > .config
           make defconfig
+          grep -iE "rax3000m|3000me" .config || true
 
       - name: Download packages
         run: |

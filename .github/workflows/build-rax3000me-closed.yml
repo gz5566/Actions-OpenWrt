@@ -32,7 +32,8 @@ jobs:
 
       - name: Clone source
         run: |
-          git clone --depth 1 -b openwrt-24.10-6.6 https://github.com/padavanonly/immortalwrt-mt798x-mtwifi openwrt
+          # 这里已修正为正确的 6.6 源码仓库
+          git clone --depth 1 -b openwrt-24.10-6.6 https://github.com/padavanonly/immortalwrt-mt798x-6.6 openwrt
           rm -rf openwrt/.git
 
       - name: Update feeds
